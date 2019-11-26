@@ -5,3 +5,5 @@
 *.elf
 *.elf.d
 *.mk
+dist/
+
