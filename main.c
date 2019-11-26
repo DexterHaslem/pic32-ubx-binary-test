@@ -198,7 +198,6 @@ void _mon_putc(char c)
    U1TXREG = c;
 }
 
-
 void setup_adc()
 {
     /* initialize ADC calibration setting */
@@ -210,48 +209,48 @@ void setup_adc()
     ADC7CFG = DEVADC7;
     
     /* Configure ADCCON1 */
-    ADCCON1 = 0; // No ADCCON1 features are enabled including: Stop-in-Idle, turbo,
-    
+    ADCCON1 = 0; // No ADCCON1 features are enabled including: Stop-in-Idle, turbo,    
+    ADCCON1bits.SELRES = 3; // ADC7 resolution is 12 bits
+    ADCCON1bits.STRGSRC = 1; // Scan trigger is GSWTRG
+    // ADCCON1bits.FSSCLKEN = 1; //SYSCLK
+        
     // CVD mode, Fractional mode and scan trigger source.
-    /* Configure ADCCON2 */
-    ADCCON2 = 0; // Since, we are using only the Class 1 inputs, no setting is
-    // required for ADCDIV
+    /* Configure ADCCON2 */    
+    ADCCON2 = 0;
+    ADCCON2bits.SAMC = 5; // ADC7 sampling time = 5 * TAD7
+    ADCCON2bits.ADCDIV = 1; // ADC7 clock freq is half of control clock = TAD7
+    
     /* Initialize warm up time register */
     ADCANCON = 0;
     ADCANCONbits.WKUPCLKCNT = 5; // Wakeup exponent = 32 * TADx
     
     /* Clock setting */
     ADCCON3 = 0;
-    ADCCON3bits.ADCSEL = 0; // Select input clock source
-    ADCCON3bits.CONCLKDIV = 1; // Control clock frequency is half of input clock
+    ADCCON3bits.ADCSEL =  3; // FRC // 0b01; // Select input clock source (SYSCLK)
+    ADCCON3bits.CONCLKDIV = 1; // half input clock // 0b100; // Control clock frequency is /6 // Control clock frequency is half of input clock
     ADCCON3bits.VREFSEL = 0; // Select AVDD and AVSS as reference source
-    /* Select ADC sample time and conversion clock */
-    ADC0TIMEbits.ADCDIV = 1; // ADC0 clock frequency is half of control clock = TAD0
-    ADC0TIMEbits.SAMC = 5; // ADC0 sampling time = 5 * TAD0
-    ADC0TIMEbits.SELRES = 3; // ADC0 resolution is 12 bits
-    ADC1TIMEbits.ADCDIV = 1; // ADC1 clock frequency is half of control clock = TAD1
-    ADC1TIMEbits.SAMC = 5; // ADC1 sampling time = 5 * TAD1
-    ADC1TIMEbits.SELRES = 3; // ADC1 resolution is 12 bits
-    ADC2TIMEbits.ADCDIV = 1; // ADC2 clock frequency is half of control clock = TAD2
-    ADC2TIMEbits.SAMC = 5; // ADC2 sampling time = 5 * TAD2
-    ADC2TIMEbits.SELRES = 3; // ADC2 resolution is 12 bits
+    
     /* Select analog input for ADC modules, no presync trigger, not sync sampling */
-    ADCTRGMODEbits.SH0ALT = 0; // ADC0 = AN0
-    ADCTRGMODEbits.SH1ALT = 0; // ADC1 = AN1
-    ADCTRGMODEbits.SH2ALT = 0; // ADC2 = AN2
+    ADCTRGMODE = 0; //no presync triggers
+        
     /* Select ADC input mode */
-    ADCIMCON1bits.SIGN0 = 0; // unsigned data format
-    ADCIMCON1bits.DIFF0 = 0; // Single ended mode
-    ADCIMCON1bits.SIGN1 = 0; // unsigned data format
-    ADCIMCON1bits.DIFF1 = 0; // Single ended mode
-    ADCIMCON1bits.SIGN2 = 0; // unsigned data format
-    ADCIMCON1bits.DIFF2 = 0; // Single ended mode
+    ADCIMCON1 = 0;
+    ADCIMCON2 = 0;
+    ADCIMCON3 = 0; 
+    
+    ADCIMCON1bits.SIGN15 = 0; // unsigned data format
+    ADCIMCON1bits.DIFF15 = 0; // Single ended mode
+    
     /* Configure ADCGIRQENx */
     ADCGIRQEN1 = 0; // No interrupts are used
     ADCGIRQEN2 = 0;
+    
     /* Configure ADCCSSx */
     ADCCSS1 = 0; // No scanning is used
     ADCCSS2 = 0;
+    ADCCSS1bits.CSS15 = 1 ; // A15 class 2 set for scan
+    
+    
     /* Configure ADCCMPCONx */
     ADCCMPCON1 = 0; // No digital comparators are used. Setting the ADCCMPCONx
     ADCCMPCON2 = 0; // register to '0' ensures that the comparator is disabled.
@@ -259,6 +258,7 @@ void setup_adc()
     ADCCMPCON4 = 0;
     ADCCMPCON5 = 0;
     ADCCMPCON6 = 0;
+    
     /* Configure ADCFLTRx */
     ADCFLTR1 = 0; // No oversampling filters are used.
     ADCFLTR2 = 0;
@@ -266,35 +266,58 @@ void setup_adc()
     ADCFLTR4 = 0;
     ADCFLTR5 = 0;
     ADCFLTR6 = 0;
+    
     /* Set up the trigger sources */
-    ADCTRGSNSbits.LVL0 = 0; // Edge trigger
-    ADCTRGSNSbits.LVL1 = 0; // Edge trigger
-    ADCTRGSNSbits.LVL2 = 0; // Edge trigger
+    ADCTRGSNS = 0; // all edge triggers    
+    
+    ADCTRG1 = 0;
     ADCTRG1bits.TRGSRC0 = 1; // Set AN0 to trigger from software.
     ADCTRG1bits.TRGSRC1 = 1; // Set AN1 to trigger from software.
     ADCTRG1bits.TRGSRC2 = 1; // Set AN2 to trigger from software.
+    ADCTRG1bits.TRGSRC3 = 1; // Set AN3 to trigger from software.
+    
+    ADCTRG2 = 0;
+    ADCTRG2bits.TRGSRC4 = 1; // Set AN0 to trigger from software.
+    ADCTRG2bits.TRGSRC5 = 1; // Set AN1 to trigger from software.
+    ADCTRG2bits.TRGSRC6 = 1; // Set AN2 to trigger from software.
+    ADCTRG2bits.TRGSRC7 = 1; // Set AN2 to trigger from software.    
+    
+    ADCTRG3 = 0;
+    ADCTRG3bits.TRGSRC8 = 1; // Set AN0 to trigger from software.
+    ADCTRG3bits.TRGSRC9 = 1; // Set AN1 to trigger from software.
+    ADCTRG3bits.TRGSRC10 = 1; // Set AN2 to trigger from software.
+    ADCTRG3bits.TRGSRC11 = 1; // Set AN2 to trigger from software.
+    
+    /* note no trigger for AN15 */
+    /*
+     ? Class 1 = AN0 to AN6
+    ? Class 2 = AN7 to AN31
+    ? Class 3 = AN32 to AN53
+     */
+    
+    //ADCTRG1bits.TRGSRC3 = 3; //AN48 trigger from GSWTRG
+    //ADCTRG2bits.TRGSRC4 = 3; //AN49 trigger from GSWTRG
+    
     /* Early interrupt */
     ADCEIEN1 = 0; // No early interrupt
     ADCEIEN2 = 0;
+    
     /* Turn the ADC on */
     ADCCON1bits.ON = 1;
+    
     /* Wait for voltage reference to be stable */
     while(!ADCCON2bits.BGVRRDY); // Wait until the reference voltage is ready
     while(ADCCON2bits.REFFLT); // Wait if there is a fault with the reference voltage
+    
     /* Enable clock to analog circuit */
-    ADCANCONbits.ANEN0 = 1; // Enable the clock to analog bias
-    ADCANCONbits.ANEN1 = 1; // Enable the clock to analog bias
-    ADCANCONbits.ANEN2 = 1; // Enable the clock to analog bias
+    ADCANCONbits.ANEN7 = 1; // Enable the clock to analog bias
+    ADCCON3bits.DIGEN7 = 1; // Enable ADC7
+    
     /* Wait for ADC to be ready */
-    while(!ADCANCONbits.WKRDY0); // Wait until ADC0 is ready
-    while(!ADCANCONbits.WKRDY1); // Wait until ADC1 is ready
-    while(!ADCANCONbits.WKRDY2); // Wait until ADC2 is ready
-    /* Enable the ADC module */
-    ADCCON3bits.DIGEN0 = 1; // Enable ADC0
-    ADCCON3bits.DIGEN1 = 1; // Enable ADC1
-    ADCCON3bits.DIGEN2 = 1; // Enable ADC2
+    while(!ADCANCONbits.WKRDY7); // Wait until ADC7 is ready
+          
+    ADCCON3bits.GSWTRG = 1;
 }
-
 
 int main(void) {
     set_performance_mode();
@@ -319,56 +342,12 @@ int main(void) {
     LATD = 0;
     LATE = 0;
     LATF = 0;
- 
-    // PWM_init();
     
     init_uart_debug();
-    //RPD10R = 0b1100; // set RD10 to OC6 output
-    //RPB1R  = 0b1011; // = OC4
-   
-
-    /* RC3 input */
-    // TRISCbits.TRISC3 = 1;
 
     /* RE3 = led1 */
     TRISEbits.TRISE3 = 0;
     
-    
-
-//    U2MODE = 0; // disable autobaud, TX and RX enabled only, 8N1, idle=HIGH
-//    U2BRG = pbClk / (16 * 9600) - 1;
-//    U2STAbits.URXEN = 1; // Enable the RX pin
-//    U2MODEbits.PDSEL = 0; // PDSEL controls how many data bits and how many parity bits we want, this is the default of 8-bit data, no parity bits that most terminals use
-//    U2MODEbits.STSEL = 0; // STSEL controls how many stop bits we use, let's use the default of 1
-//    
-//
-//    /* disable uart receive interrupt */
-//    IEC4bits.U2RXIE = 0;
-//    
-//    /* clear flag */
-//    IFS4bits.U2RXIF = 0;
-//    IFS4bits.U2EIF = 0;
-//    
-//    /* priority 4, sub priority 1*/
-//    IPC36bits.U2RXIP = 4;
-//    IPC36bits.U2RXIS = 1;
-//    
-//    IEC4bits.U2EIE = 1;
-//    IEC4bits.U2RXIE = 1;
-//    
-//    /* enable vectored interrupts */
-//    INTCONbits.MVEC = 1;
-    
-    //U2MODEbits.ON = 1; // Turn on the UART 2 peripheral
-    //asm volatile ("ei"); 
-    
-    /*
-     RB0 = Blue
-     RB1 = Green
-     RB5 = Red 
-    */
-    // LATBbits.LATB1 = 1;
-    //uint8_t blue = 0;
     
     /* RE7 to AN, phys pin 5  (AN15) */
     TRISEbits.TRISE7 = 1; // AN2 = RB2, set it as an input
@@ -376,53 +355,18 @@ int main(void) {
 
     setup_adc();
     
-    int result[3];
-    
-    while (1) {
-#if 0
-        /* 150000 ~ 20ms*/
-        for (i = 0; i < 1000; ++i) {
-        }
-        
-        if (up)
-        {
-            OC6RS += 2;
-        }
-        else 
-        {
-            OC6RS -= 2;
-        }
-        OC4RS = OC6RS;
-        if ( (up && OC6RS > 70000) || (!up && OC6RS < 15))
-        {
-            //OC6RS = 0;
-            up = !up;
-            //LATBbits.LATB0 = !LATBbits.LATB0;
-        }
-        //if (OC4RS > 9000) {
-        //    OC4RS = 0;
-        //}
-        // LATBbits.LATB0 = 1;
-        
-#endif
-        //LATBbits.LATB5 = LATDbits.LATD10;
-        //LATBbits.LATB5 = !LATDbits.LATD10;
-        
-        delay_ms(1000);
+    while (1) {         
         
         /* Trigger a conversion */
         ADCCON3bits.GSWTRG = 1;
-        /* Wait the conversions to complete */
-        while (ADCDSTAT1bits.ARDY0 == 0);
-        /* fetch the result */
-        result[0] = ADCDATA0;
-        while (ADCDSTAT1bits.ARDY1 == 0);
-        /* fetch the result */
-        result[1] = ADCDATA1;
-        while (ADCDSTAT1bits.ARDY2 == 0);
-        /* fetch the result */
-        result[2] = ADCDATA2;
         
-        //printf("foo\r\n");
+        delay_ms(500);
+        
+        /* Wait the conversions to complete */
+        while (ADCDSTAT1bits.ARDY15 == 0);
+        //ADCDSTAT1
+        uint32_t result = ADCDATA15;
+        
+        printf("r = %lu\r\n", result);
     }
 }
