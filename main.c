@@ -143,18 +143,16 @@ void PWM_init()
 
     // Turn on timer 2
     T2CONbits.TON   = 1;
-
-    OC4CON = 0;             // Turn off Output Compare module 6
-    OC4CONbits.OCTSEL = 0;  // Interrupt source for this module is Timer 2
-    OC4CONbits.OCM = 0b110; // Output Compare Mode (OCM) is 6, which is PWM mode
-    OC4RS = 0;              // Keep the signal low for the entire duration
-    OC4CONbits.ON = 1;      // Turn on Output Compare module 6 (OC6)
     
-    OC6CON = 0;             // Turn off Output Compare module 6
-    OC6CONbits.OCTSEL = 0;  // Interrupt source for this module is Timer 2
-    OC6CONbits.OCM = 0b110; // Output Compare Mode (OCM) is 6, which is PWM mode
-    OC6RS = 0;              // Keep the signal low for the entire duration
-    OC6CONbits.ON = 1;      // Turn on Output Compare module 6 (OC6)
+    /* set RPE3 PPS to OC5 out */
+    RPE3R = 0b1011; /* OC5 */
+
+    /* we want to control E3 from an output compare (EC), we have OC5/OC8 for this */   
+    OC5CON = 0;             
+    OC5CONbits.OCTSEL = 0; /* use timer2 x for this */
+    OC5CONbits.OCM = 0b110; /* set OCM to PWM */
+    OC5RS = 0;/* starting val */ // SYS_FREQ / 2 / 1000 / 8 / 2;              
+    OC5CONbits.ON = 1;
 }
 
 static void init_uart_debug(void)
@@ -174,7 +172,6 @@ static void init_uart_debug(void)
     U1MODEbits.STSEL = 0; // STSEL controls how many stop bits we use, let's use the default of 1
     U1MODEbits.ON = 1; // Turn on the UART 3 peripheral (no interrupts)
 }
-
 
 static void delay_us(unsigned int us)
 {
@@ -272,21 +269,23 @@ void setup_adc()
     
     ADCTRG1 = 0;
     ADCTRG1bits.TRGSRC0 = 1; // Set AN0 to trigger from software.
+#if 0
     ADCTRG1bits.TRGSRC1 = 1; // Set AN1 to trigger from software.
     ADCTRG1bits.TRGSRC2 = 1; // Set AN2 to trigger from software.
     ADCTRG1bits.TRGSRC3 = 1; // Set AN3 to trigger from software.
     
     ADCTRG2 = 0;
-    ADCTRG2bits.TRGSRC4 = 1; // Set AN0 to trigger from software.
-    ADCTRG2bits.TRGSRC5 = 1; // Set AN1 to trigger from software.
-    ADCTRG2bits.TRGSRC6 = 1; // Set AN2 to trigger from software.
-    ADCTRG2bits.TRGSRC7 = 1; // Set AN2 to trigger from software.    
+    ADCTRG2bits.TRGSRC4 = 1; // Set AN4 to trigger from software.
+    ADCTRG2bits.TRGSRC5 = 1; // Set AN5 to trigger from software.
+    ADCTRG2bits.TRGSRC6 = 1; // Set AN6 to trigger from software.
+    ADCTRG2bits.TRGSRC7 = 1; // Set AN7 to trigger from software.    
     
     ADCTRG3 = 0;
-    ADCTRG3bits.TRGSRC8 = 1; // Set AN0 to trigger from software.
-    ADCTRG3bits.TRGSRC9 = 1; // Set AN1 to trigger from software.
-    ADCTRG3bits.TRGSRC10 = 1; // Set AN2 to trigger from software.
-    ADCTRG3bits.TRGSRC11 = 1; // Set AN2 to trigger from software.
+    ADCTRG3bits.TRGSRC8 = 1; // Set AN8 to trigger from software.
+    ADCTRG3bits.TRGSRC9 = 1; // Set AN9 to trigger from software.
+    ADCTRG3bits.TRGSRC10 = 1; // Set AN10 to trigger from software.
+    ADCTRG3bits.TRGSRC11 = 1; // Set AN11 to trigger from software.
+#endif 
     
     /* note no trigger for AN15 */
     /*
@@ -294,9 +293,6 @@ void setup_adc()
     ? Class 2 = AN7 to AN31
     ? Class 3 = AN32 to AN53
      */
-    
-    //ADCTRG1bits.TRGSRC3 = 3; //AN48 trigger from GSWTRG
-    //ADCTRG2bits.TRGSRC4 = 3; //AN49 trigger from GSWTRG
     
     /* Early interrupt */
     ADCEIEN1 = 0; // No early interrupt
@@ -345,28 +341,39 @@ int main(void) {
     
     init_uart_debug();
 
+    PWM_init();
+    
     /* RE3 = led1 */
     TRISEbits.TRISE3 = 0;
+    /* turn on */
+    // LATEbits.LATE3 = 1;
     
-    
+    /* set led1 to our output compare */
+#if 0 /* ADC test */
     /* RE7 to AN, phys pin 5  (AN15) */
     TRISEbits.TRISE7 = 1; // AN2 = RB2, set it as an input
     ANSELEbits.ANSE7 = 1; // Set AN2 to analog mode
-
     setup_adc();
-    
     while (1) {         
-        
         /* Trigger a conversion */
         ADCCON3bits.GSWTRG = 1;
         
-        delay_ms(500);
+        delay_ms(25);
         
         /* Wait the conversions to complete */
         while (ADCDSTAT1bits.ARDY15 == 0);
-        //ADCDSTAT1
         uint32_t result = ADCDATA15;
         
-        printf("r = %lu\r\n", result);
+        printf("\rr = %lu", result);
+#endif
+     
+     /*
+     RB0 = Blue
+     RB1 = Green
+     RB5 = Red 
+    */
+    while (1) {        
+        OC5RS++;
+        delay_ms(5);
     }
 }
