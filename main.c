@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <proc/p32mz2048efm100.h>
+#include <stdbool.h>
 
 /* manual mode 
 #pragma config FPLLIDIV = DIV_3         // System PLL Input Divider (3x Divider)
@@ -136,23 +137,27 @@ void PWM_init()
     TMR2    = 0;        // Set timer 2 counter to 0
 
     /* Set up the period. Period = PBCLK3 frequency, which is SYS_FREQ / 2, divided by 50 Hhz and then divided again by 32 for our chosen pre-scaler. */
-    PR2 = SYS_FREQ / 2 / 50 / 32;
+    PR2 = SYS_FREQ / 2 / 50 / 32; /* 62500 */
 
     // Set up the pre-scaler
     T2CONbits.TCKPS = 0b101; // Pre-scale of 32
 
     // Turn on timer 2
     T2CONbits.TON   = 1;
-    
-    /* set RPE3 PPS to OC5 out */
-    RPE3R = 0b1011; /* OC5 */
-
+   
     /* we want to control E3 from an output compare (EC), we have OC5/OC8 for this */   
     OC5CON = 0;             
     OC5CONbits.OCTSEL = 0; /* use timer2 x for this */
     OC5CONbits.OCM = 0b110; /* set OCM to PWM */
-    OC5RS = 0;/* starting val */ // SYS_FREQ / 2 / 1000 / 8 / 2;              
+    OC5RS = 0;        
     OC5CONbits.ON = 1;
+    
+    /* setup OC4 for F5 too */
+    OC4CON = 0;             
+    OC4CONbits.OCTSEL = 0; /* use timer2 x for this */
+    OC4CONbits.OCM = 0b110; /* set OCM to PWM */
+    OC4RS = 0;         
+    OC4CONbits.ON = 1;
 }
 
 static void init_uart_debug(void)
@@ -348,6 +353,12 @@ int main(void) {
     /* turn on */
     // LATEbits.LATE3 = 1;
     
+    /* set RPE3 PPS to OC5 out */
+    RPE3R = 0b1011; /* OC5 */
+
+    /* set RPF5 to OC4 out */
+    RPF5R = 0b1011;
+    
     /* set led1 to our output compare */
 #if 0 /* ADC test */
     /* RE7 to AN, phys pin 5  (AN15) */
@@ -372,8 +383,39 @@ int main(void) {
      RB1 = Green
      RB5 = Red 
     */
-    while (1) {        
-        OC5RS++;
-        delay_ms(5);
+    bool up = true;
+    const uint32_t rate = 15;
+    const uint32_t delay = 250;
+    const uint32_t maxval = 62500;
+    const uint32_t minval = rate;
+    while (1) { 
+        
+#if 0 /* updown thing */
+        if (up)
+            OC5RS += rate;
+        else 
+            OC5RS -= rate;
+        
+        uint32_t v = OC5RS;
+        if ( (up && OC5RS >= maxval) || (!up && OC5RS <= minval) )
+        {
+            printf("pongo, v = %u,  up = %u, switching\r\n", v, up);
+            up = !up;
+        }
+        
+        delay_us(500);
+#endif                
+        
+        
+        OC4RS = 1;
+        OC5RS = OC4RS;
+        delay_ms(delay);
+        int i;
+        for (i = 10; i > 0; --i)
+        {
+            OC4RS = maxval / i; 
+            OC5RS = OC4RS;
+            delay_ms(delay);
+        }
     }
 }
