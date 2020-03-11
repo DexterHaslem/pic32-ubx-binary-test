@@ -6,4 +6,6 @@
 *.elf.d
 *.mk
 dist/
+debug/
+.vscode/
 
