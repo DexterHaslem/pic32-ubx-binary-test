@@ -20,11 +20,11 @@ struct ubx_frame
 };
 
 /* set message rate configuration for current port */
-struct ubx_cfg_msg_curport 
+struct ubx_cfg_msg_pl
 {
     uint8_t msg_class;
     uint8_t msg_id;
-    uint8_t rate; /* every x nav solutions */
+    uint8_t rate[6]; /* every x nav solutions for each port */
 };
 
 /* calculate checksum for a ubx_frame (fletcher algorithm)
@@ -63,7 +63,7 @@ static void ubx_get_bytes(const struct ubx_frame *uf, void *wbuf)
     uint8_t *sbuf = wbuf;
     int idx = 0;
     uint8_t *buf = (uint8_t *)uf;
-    /* sync char 1, 2, class, id, length */
+    /* sync char 1, 2, class, id, length. length is two bytes but little endian */
     for (idx = 0; idx < 6; ++idx)
     {
         sbuf[idx] = buf[idx];
@@ -120,10 +120,12 @@ struct ubx_rxm_pmreq16_pl
 
 enum ubx_port
 {
-    eUBX_PORT_UART1 = 1,
+    eUBX_PORT_DDCI2C = 0x0,
+    eUBX_PORT_UART1,
     eUBX_PORT_UART2,
     eUBX_PORT_USB,
-    eUBX_PORT_SPI
+    eUBX_PORT_SPI,
+    eUBX_PORT_MAX
 };
 
 struct ubx_cfg_prt
@@ -141,16 +143,22 @@ struct ubx_cfg_prt
 
 size_t ubx_create_ubx_proto_only_msg(void *buf, size_t max)
 {
-    struct ubx_cfg_prt cf;
-
+    struct ubx_cfg_prt cf;   
     cf.port_id = eUBX_PORT_UART1;
+    cf.reserved1 = 0;
     cf.tx_ready_cfg = 0;
 
     /* 8 data bits, 1 stop bit, no parity */
-    cf.mode_bm = 0b000101011000000;
+    /* got this from recording u-center.. unclear how bitfield lines up,
+     * think the docs are wrong */
+    cf.mode_bm = 0x8d0;
+    cf.baud_rate = 9600;
     cf.in_proto_mask = 0b1;  /* ubx only */
     cf.out_proto_mask = 0b1; /* ubx only */
-
+    cf.flags = 0;
+    cf.reserved2[0] = 0;
+    cf.reserved2[1] = 0;
+    
     struct ubx_frame msg = 
     {
         .sync_char1 = UBX_FRAME_SYNC_CHAR1,
@@ -161,7 +169,6 @@ size_t ubx_create_ubx_proto_only_msg(void *buf, size_t max)
         .payload = &cf,
     };
     const size_t bsz = 8 + 20; /* payload 20 and frame 8 */
-    uint8_t send_buf[bsz];
 
     ubx_fill_checksum(&msg);
     ubx_get_bytes(&msg, buf);
@@ -171,13 +178,20 @@ size_t ubx_create_ubx_proto_only_msg(void *buf, size_t max)
 
 size_t ubx_enable_ubx_msg_navpvt_msg(void *buf, size_t max)
 {
-    struct ubx_cfg_msg_curport msg;
-    /* 0x06, 0x01, 3 len */
+    struct ubx_cfg_msg_pl msg_pl;
+    /* 0x06, 0x01, 8 len */
 
     /* enable ubx-nav-pvt every 1 nav solution */
-    msg.msg_class = 0x01;
-    msg.msg_id = 0x07;
-    msg.rate = 1;
+    /* note: tried the 'current port' 3 byte version, didnt work */
+    msg_pl.msg_class = 0x01;
+    msg_pl.msg_id = 0x07;
+    msg_pl.rate[eUBX_PORT_DDCI2C] = 0;
+    msg_pl.rate[eUBX_PORT_UART1] = 1;
+    msg_pl.rate[eUBX_PORT_UART2] = 0;
+    msg_pl.rate[eUBX_PORT_SPI] = 0;
+    msg_pl.rate[eUBX_PORT_USB] = 0;
+    msg_pl.rate[eUBX_PORT_MAX] = 0;
+    
 
     struct ubx_frame f = 
     {
@@ -186,13 +200,12 @@ size_t ubx_enable_ubx_msg_navpvt_msg(void *buf, size_t max)
         /* ubx-cfg-msg */
         .class = 0x06,
         .msg_id = 0x01,
-        .length = 0x03,
-        .payload = &msg
+        .length = 0x08,
+        .payload = &msg_pl
     };
 
-    /* payload len 3 + frame size(8) */
-    const size_t bsz = 8 + 3;
-    uint8_t send_buf[bsz];
+    /* payload len 8 + frame size(8) */
+    const size_t bsz = 8 + 8;
 
     ubx_fill_checksum(&f);
     ubx_get_bytes(&f, buf);
@@ -225,7 +238,6 @@ size_t ubx_turnoff_backup_msg(void *buf, size_t max)
 
     /* payload len 8 + frame size(8) */
     const size_t bsz = 16;
-    uint8_t send_buf[bsz];
 
     ubx_fill_checksum(&backup_mode);
     ubx_get_bytes(&backup_mode, buf);

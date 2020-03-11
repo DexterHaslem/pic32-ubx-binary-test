@@ -241,12 +241,18 @@ int main(void)
     init_gps_debug();
     delay_ms(500);
     
-    uint8_t gps_send_buf[256] = {'\n'};
-    gps_send_bytes(gps_send_buf, 1);
+    uint8_t gps_send_buf[256] = { 0x00 };
+    //gps_send_bytes(gps_send_buf, 1);
     
     delay_ms(25);
     
     size_t len;      
+    
+    printf("setting gps to UBX only\r\n");
+    len = ubx_create_ubx_proto_only_msg(gps_send_buf, 256);
+    
+    gps_send_bytes(gps_send_buf, len);
+    delay_ms(25);
     
     printf("done, enabling NAV-PVT msg \r\n");
     delay_ms(500);
@@ -254,11 +260,6 @@ int main(void)
     len = ubx_enable_ubx_msg_navpvt_msg(gps_send_buf, 256);
     gps_send_bytes(gps_send_buf, len);
     
-    printf("setting gps to UBX only\r\n");
-    len = ubx_create_ubx_proto_only_msg(gps_send_buf, 256);
-    
-    gps_send_bytes(gps_send_buf, len);
-    delay_ms(25);
     printf("done\r\n");
     /* RE3 = led1 */
     TRISEbits.TRISE3 = 0;
