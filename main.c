@@ -155,10 +155,14 @@ static void init_gps_debug(void)
     U2RXR = 0b1100; // RPC3
     RPC2R = 0b0010; // U2TX
     
+    TRISCbits.TRISC2 = 0;
+    TRISCbits.TRISC3 = 1;
+    LATCbits.LATC3 = 1;
+    
     uint32_t pbClk = SYS_FREQ / 2;
     
     U2MODE = 0; // disable autobaud, TX and RX enabled only, 8N1, idle=HIGH
-    U2BRG = pbClk / (16 * 9600) - 1;//PB_CLK / (16 * 9600) - 1;
+    U2BRG = pbClk / (16 * 9600) - 1;
     U2STA = 0;
     U2STAbits.URXEN = 1; // Enable the RX pin
     U2STAbits.UTXEN = 1; // Enable the TX pin
@@ -166,7 +170,6 @@ static void init_gps_debug(void)
     U2MODEbits.STSEL = 0; // STSEL controls how many stop bits we use, let's use the default of 1
     U2MODEbits.ON = 1; // Turn on the UART 3 peripheral (no interrupts)
 }
-
 
 static void delay_us(unsigned int us)
 {
@@ -218,6 +221,8 @@ int main(void)
     
     init_uart_debug();
 
+    printf("starting gps\r\n");
+    
     init_gps_debug();
     
     /* RE3 = led1 */
@@ -225,5 +230,11 @@ int main(void)
    
     while (1)
     {
+        //U1TXREG = U2RXREG;
+        if (U2STAbits.URXDA != 0)
+        {
+            uint8_t b = U2RXREG;
+            printf("%c", b);
+        }
     }
 }
