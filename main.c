@@ -131,35 +131,6 @@ void set_performance_mode()
     asm volatile("ei"); // Enable all interrupts
 }
 
-void PWM_init()
-{
-    T2CON   = 0x0;      // Disable timer 2 when setting it up
-    TMR2    = 0;        // Set timer 2 counter to 0
-
-    /* Set up the period. Period = PBCLK3 frequency, which is SYS_FREQ / 2, divided by 50 Hhz and then divided again by 32 for our chosen pre-scaler. */
-    PR2 = SYS_FREQ / 2 / 50 / 32; /* 62500 */
-
-    // Set up the pre-scaler
-    T2CONbits.TCKPS = 0b101; // Pre-scale of 32
-
-    // Turn on timer 2
-    T2CONbits.TON   = 1;
-   
-    /* we want to control E3 from an output compare (EC), we have OC5/OC8 for this */   
-    OC5CON = 0;             
-    OC5CONbits.OCTSEL = 0; /* use timer2 x for this */
-    OC5CONbits.OCM = 0b110; /* set OCM to PWM */
-    OC5RS = 0;        
-    OC5CONbits.ON = 1;
-    
-    /* setup OC4 for F5 too */
-    OC4CON = 0;             
-    OC4CONbits.OCTSEL = 0; /* use timer2 x for this */
-    OC4CONbits.OCM = 0b110; /* set OCM to PWM */
-    OC4RS = 0;         
-    OC4CONbits.ON = 1;
-}
-
 static void init_uart_debug(void)
 {
     /* curiosity board - U1 RX=RD10 TX=RD15 */
@@ -177,6 +148,25 @@ static void init_uart_debug(void)
     U1MODEbits.STSEL = 0; // STSEL controls how many stop bits we use, let's use the default of 1
     U1MODEbits.ON = 1; // Turn on the UART 3 peripheral (no interrupts)
 }
+
+static void init_gps_debug(void)
+{
+    /* curiosity board - U1 RX=RD10 TX=RD15 */
+    U2RXR = 0b1100; // RPC3
+    RPC2R = 0b0010; // U2TX
+    
+    uint32_t pbClk = SYS_FREQ / 2;
+    
+    U2MODE = 0; // disable autobaud, TX and RX enabled only, 8N1, idle=HIGH
+    U2BRG = pbClk / (16 * 9600) - 1;//PB_CLK / (16 * 9600) - 1;
+    U2STA = 0;
+    U2STAbits.URXEN = 1; // Enable the RX pin
+    U2STAbits.UTXEN = 1; // Enable the TX pin
+    U2MODEbits.PDSEL = 0; // PDSEL controls how many data bits and how many parity bits we want, this is the default of 8-bit data, no parity bits that most terminals use
+    U2MODEbits.STSEL = 0; // STSEL controls how many stop bits we use, let's use the default of 1
+    U2MODEbits.ON = 1; // Turn on the UART 3 peripheral (no interrupts)
+}
+
 
 static void delay_us(unsigned int us)
 {
@@ -200,127 +190,9 @@ void _mon_putc(char c)
    U1TXREG = c;
 }
 
-void setup_adc()
-{
-    /* initialize ADC calibration setting */
-    ADC0CFG = DEVADC0;
-    ADC1CFG = DEVADC1;
-    ADC2CFG = DEVADC2;
-    ADC3CFG = DEVADC3;
-    ADC4CFG = DEVADC4;
-    ADC7CFG = DEVADC7;
-    
-    /* Configure ADCCON1 */
-    ADCCON1 = 0; // No ADCCON1 features are enabled including: Stop-in-Idle, turbo,    
-    ADCCON1bits.SELRES = 3; // ADC7 resolution is 12 bits
-    ADCCON1bits.STRGSRC = 1; // Scan trigger is GSWTRG
-    // ADCCON1bits.FSSCLKEN = 1; //SYSCLK
-        
-    // CVD mode, Fractional mode and scan trigger source.
-    /* Configure ADCCON2 */    
-    ADCCON2 = 0;
-    ADCCON2bits.SAMC = 5; // ADC7 sampling time = 5 * TAD7
-    ADCCON2bits.ADCDIV = 1; // ADC7 clock freq is half of control clock = TAD7
-    
-    /* Initialize warm up time register */
-    ADCANCON = 0;
-    ADCANCONbits.WKUPCLKCNT = 5; // Wakeup exponent = 32 * TADx
-    
-    /* Clock setting */
-    ADCCON3 = 0;
-    ADCCON3bits.ADCSEL =  3; // FRC // 0b01; // Select input clock source (SYSCLK)
-    ADCCON3bits.CONCLKDIV = 1; // half input clock // 0b100; // Control clock frequency is /6 // Control clock frequency is half of input clock
-    ADCCON3bits.VREFSEL = 0; // Select AVDD and AVSS as reference source
-    
-    /* Select analog input for ADC modules, no presync trigger, not sync sampling */
-    ADCTRGMODE = 0; //no presync triggers
-        
-    /* Select ADC input mode */
-    ADCIMCON1 = 0;
-    ADCIMCON2 = 0;
-    ADCIMCON3 = 0; 
-    
-    ADCIMCON1bits.SIGN15 = 0; // unsigned data format
-    ADCIMCON1bits.DIFF15 = 0; // Single ended mode
-    
-    /* Configure ADCGIRQENx */
-    ADCGIRQEN1 = 0; // No interrupts are used
-    ADCGIRQEN2 = 0;
-    
-    /* Configure ADCCSSx */
-    ADCCSS1 = 0; // No scanning is used
-    ADCCSS2 = 0;
-    ADCCSS1bits.CSS15 = 1 ; // A15 class 2 set for scan
-    
-    
-    /* Configure ADCCMPCONx */
-    ADCCMPCON1 = 0; // No digital comparators are used. Setting the ADCCMPCONx
-    ADCCMPCON2 = 0; // register to '0' ensures that the comparator is disabled.
-    ADCCMPCON3 = 0; // Other registers are ?don't care?.
-    ADCCMPCON4 = 0;
-    ADCCMPCON5 = 0;
-    ADCCMPCON6 = 0;
-    
-    /* Configure ADCFLTRx */
-    ADCFLTR1 = 0; // No oversampling filters are used.
-    ADCFLTR2 = 0;
-    ADCFLTR3 = 0;
-    ADCFLTR4 = 0;
-    ADCFLTR5 = 0;
-    ADCFLTR6 = 0;
-    
-    /* Set up the trigger sources */
-    ADCTRGSNS = 0; // all edge triggers    
-    
-    ADCTRG1 = 0;
-    ADCTRG1bits.TRGSRC0 = 1; // Set AN0 to trigger from software.
-#if 0
-    ADCTRG1bits.TRGSRC1 = 1; // Set AN1 to trigger from software.
-    ADCTRG1bits.TRGSRC2 = 1; // Set AN2 to trigger from software.
-    ADCTRG1bits.TRGSRC3 = 1; // Set AN3 to trigger from software.
-    
-    ADCTRG2 = 0;
-    ADCTRG2bits.TRGSRC4 = 1; // Set AN4 to trigger from software.
-    ADCTRG2bits.TRGSRC5 = 1; // Set AN5 to trigger from software.
-    ADCTRG2bits.TRGSRC6 = 1; // Set AN6 to trigger from software.
-    ADCTRG2bits.TRGSRC7 = 1; // Set AN7 to trigger from software.    
-    
-    ADCTRG3 = 0;
-    ADCTRG3bits.TRGSRC8 = 1; // Set AN8 to trigger from software.
-    ADCTRG3bits.TRGSRC9 = 1; // Set AN9 to trigger from software.
-    ADCTRG3bits.TRGSRC10 = 1; // Set AN10 to trigger from software.
-    ADCTRG3bits.TRGSRC11 = 1; // Set AN11 to trigger from software.
-#endif 
-    
-    /* note no trigger for AN15 */
-    /*
-     ? Class 1 = AN0 to AN6
-    ? Class 2 = AN7 to AN31
-    ? Class 3 = AN32 to AN53
-     */
-    
-    /* Early interrupt */
-    ADCEIEN1 = 0; // No early interrupt
-    ADCEIEN2 = 0;
-    
-    /* Turn the ADC on */
-    ADCCON1bits.ON = 1;
-    
-    /* Wait for voltage reference to be stable */
-    while(!ADCCON2bits.BGVRRDY); // Wait until the reference voltage is ready
-    while(ADCCON2bits.REFFLT); // Wait if there is a fault with the reference voltage
-    
-    /* Enable clock to analog circuit */
-    ADCANCONbits.ANEN7 = 1; // Enable the clock to analog bias
-    ADCCON3bits.DIGEN7 = 1; // Enable ADC7
-    
-    /* Wait for ADC to be ready */
-    while(!ADCANCONbits.WKRDY7); // Wait until ADC7 is ready
-          
-    ADCCON3bits.GSWTRG = 1;
-}
 
-int main(void) {
+int main(void) 
+{
     set_performance_mode();
     
     uint32_t pbClk = SYS_FREQ / 2;
@@ -346,76 +218,12 @@ int main(void) {
     
     init_uart_debug();
 
-    PWM_init();
+    init_gps_debug();
     
     /* RE3 = led1 */
     TRISEbits.TRISE3 = 0;
-    /* turn on */
-    // LATEbits.LATE3 = 1;
-    
-    /* set RPE3 PPS to OC5 out */
-    RPE3R = 0b1011; /* OC5 */
-
-    /* set RPF5 to OC4 out */
-    RPF5R = 0b1011;
-    
-    /* set led1 to our output compare */
-#if 0 /* ADC test */
-    /* RE7 to AN, phys pin 5  (AN15) */
-    TRISEbits.TRISE7 = 1; // AN2 = RB2, set it as an input
-    ANSELEbits.ANSE7 = 1; // Set AN2 to analog mode
-    setup_adc();
-    while (1) {         
-        /* Trigger a conversion */
-        ADCCON3bits.GSWTRG = 1;
-        
-        delay_ms(25);
-        
-        /* Wait the conversions to complete */
-        while (ADCDSTAT1bits.ARDY15 == 0);
-        uint32_t result = ADCDATA15;
-        
-        printf("\rr = %lu", result);
-#endif
-     
-     /*
-     RB0 = Blue
-     RB1 = Green
-     RB5 = Red 
-    */
-    bool up = true;
-    const uint32_t rate = 15;
-    const uint32_t delay = 250;
-    const uint32_t maxval = 62500;
-    const uint32_t minval = rate;
-    while (1) { 
-        
-#if 0 /* updown thing */
-        if (up)
-            OC5RS += rate;
-        else 
-            OC5RS -= rate;
-        
-        uint32_t v = OC5RS;
-        if ( (up && OC5RS >= maxval) || (!up && OC5RS <= minval) )
-        {
-            printf("pongo, v = %u,  up = %u, switching\r\n", v, up);
-            up = !up;
-        }
-        
-        delay_us(500);
-#endif                
-        
-        
-        OC4RS = 1;
-        OC5RS = OC4RS;
-        delay_ms(delay);
-        int i;
-        for (i = 10; i > 0; --i)
-        {
-            OC4RS = maxval / i; 
-            OC5RS = OC4RS;
-            delay_ms(delay);
-        }
+   
+    while (1)
+    {
     }
 }
